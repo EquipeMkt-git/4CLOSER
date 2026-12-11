@@ -70,8 +70,23 @@
       '<label class="campo">Situação<select id="e-st"><option value="ativa">Ativa</option><option value="inativa"' + (c.status !== 'ativa' ? ' selected' : '') + '>Encerrada</option></select></label>' +
       '<label class="campo">Ordem<input id="e-ord" type="number" value="' + esc(c.ordem || '50') + '"></label>' +
       '<label class="campo cheio">Quem vê este card (e-mails @4blue, um por linha)<textarea id="e-emails" style="min-height:80px">' + esc((c.acesso_emails || []).join('\n')) + '</textarea><span class="ajuda">Só mostra o atalho. Para entrar, a pessoa usa o login do próprio sistema antigo.</span></label></div>' +
-      '<div class="rodape-modal"><span></span><div><button class="btn btn-sec" id="e-cancela">Cancelar</button><button class="btn btn-pri" id="e-salva">Salvar</button></div></div>');
+      '<div class="rodape-modal">' + (c.id && c.status !== 'ativa' ? '<button class="btn btn-ouro" id="e-importa" title="Copia leads, vendas e histórico para uma campanha encerrada do 4Closer. O sistema antigo não muda.">Trazer o histórico para o 4Closer</button>' : '<span></span>') +
+      '<div><button class="btn btn-sec" id="e-cancela">Cancelar</button><button class="btn btn-pri" id="e-salva">Salvar</button></div></div>');
     f.querySelector('#e-cancela').onclick = C.fecharModal;
+    const imp = f.querySelector('#e-importa');
+    if (imp) imp.onclick = function () {
+      const plan = C.$('#e-plan').value.trim();
+      if (!plan) return C.toast('Preencha o link da planilha do sistema antigo.', true);
+      C.confirmar('Trazer o histórico de <b>' + esc(c.nome) + '</b>? O 4Closer cria uma campanha <b>encerrada</b> com os leads, as vendas e o histórico, e quem atendeu lá passa a ver (só consulta). O sistema antigo continua igual. Pode levar até 5 minutos.', 'Trazer histórico').then(function (ok) {
+        if (!ok) return;
+        imp.textContent = 'Trazendo… (até 5 min)';
+        C.ocupado(imp, C.api('admin.importar.antigo', { id: c.id, planilha: plan })).then(function (r) {
+          S.campanhas = r.campanhas; C.fecharModal();
+          C.toast('Pronto: ' + r.leads + ' leads, ' + r.vendas + ' vendas e ' + r.historico + ' registros de histórico. Está em Encerradas.');
+          C.ir('#/c/' + r.id + '/leads');
+        });
+      });
+    };
     f.querySelector('#e-salva').onclick = function (ev) {
       C.ocupado(ev.target, C.api('admin.campanha.externa', { campanha: { id: c.id, nome: C.$('#e-nome').value, descricao: C.$('#e-desc').value, link_externo: C.$('#e-link').value.trim(), planilha_externa: C.$('#e-plan').value.trim(), status: C.$('#e-st').value, ordem: C.$('#e-ord').value, emails: C.$('#e-emails').value } }))
         .then(function (d) { S.campanhas = d.campanhas; C.fecharModal(); C.toast('Salvo.'); C.rota(); });
