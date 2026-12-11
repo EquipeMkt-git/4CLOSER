@@ -194,7 +194,7 @@
   function mensagens(el) {
     const d = S.dados;
     el.innerHTML = '<h2>5. Mensagens prontas</h2><p class="explica">Os textos que a atendente manda pelo WhatsApp com um clique. As mensagens ligadas a uma fase aparecem primeiro quando o lead está nela. ' +
-      'Variáveis: <b>{primeiro_nome}</b>, <b>{nome}</b>, <b>{atendente}</b>, <b>{campanha}</b>, <b>{link_compra}</b> (o link da atendente, com o sck dela), <b>{link_grupo}</b>, <b>{link_pagina}</b>, <b>{data_evento}</b>, <b>{local}</b>. Do diagnóstico: <b>{faturamento}</b>, <b>{lucro}</b>, <b>{meta}</b>, <b>{ineficiencia}</b> (por mês), <b>{oportunidade}</b> (por mês).</p>' +
+      'Variáveis: <b>{primeiro_nome}</b>, <b>{nome}</b>, <b>{atendente}</b>, <b>{campanha}</b>, <b>{link_compra}</b> (o link da atendente, com o sck dela), <b>{link_grupo}</b>, <b>{link_pagina}</b>, <b>{data_evento}</b>, <b>{local}</b>. Do diagnóstico: <b>{faturamento}</b>, <b>{lucro}</b>, <b>{meta}</b>, <b>{ineficiencia}</b> (por mês), <b>{oportunidade}</b> (por mês), <b>{perfil}</b>, <b>{tema}</b>, <b>{problema}</b>, <b>{cargo}</b>, <b>{faixa}</b>, <b>{maturidade}</b>.</p>' +
       '<div id="ms-lista">' + d.mensagens.map(caixa).join('') + '</div><button class="btn btn-sec" id="ms-add">+ Nova mensagem</button>' +
       '<div class="rodape-modal"><span></span><div>' + proximo('mensagens') + '</div></div>';
     ligarProximo(el);

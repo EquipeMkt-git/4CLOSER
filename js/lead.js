@@ -19,7 +19,11 @@
     const v = { nome: l.nome, primeiro_nome: C.primeiro(l.nome), atendente: C.primeiro(S.dados.me.nome), campanha: c.nome, link_compra: linkCompra(),
       link_grupo: c.link_grupo || '', link_pagina: c.link_pagina || '', data_evento: dataEvento(), local: c.evento_local || '', empresa: l.empresa || '' };
     const dg = C.diag(l);
-    if (dg) { v.faturamento = C.brl(dg.fat); v.lucro = C.pct(dg.lucro); v.meta = C.brl(dg.meta); v.ineficiencia = C.brl(Math.max(dg.inef, 0)); v.oportunidade = C.brl(Math.max(dg.oport, 0)); }
+    if (dg) {
+      v.faturamento = C.brl(dg.fat); v.lucro = C.pct(dg.lucro); v.meta = C.brl(dg.meta); v.ineficiencia = C.brl(Math.max(dg.inef, 0)); v.oportunidade = C.brl(Math.max(dg.oport, 0));
+      v.perfil = dg.perfil || ''; v.tema = dg.tema || ''; v.problema = dg.problema || ''; v.cargo = dg.cargo || ''; v.faixa = dg.faixa || '';
+      v.maturidade = dg.maturidade !== undefined && dg.maturidade !== null ? Math.round(dg.maturidade * 100) + '%' : '';
+    }
     return String(txt || '').replace(/\{(\w+)\}/g, function (m, k) { return v[k] !== undefined ? v[k] : m; });
   };
 
@@ -29,10 +33,20 @@
     const g = C.diag(l);
     if (!g) return '';
     const item = function (r, v, ouro) { return '<div><span>' + r + '</span><b' + (ouro ? ' class="ouro-txt"' : '') + '>' + v + '</b></div>'; };
-    return '<div class="secao-titulo">Diagnóstico do negócio <span class="mini">· ' + esc(C.dataBr(g.em, true)) + (g.tipo ? ' · ' + esc(g.tipo) : '') + '</span></div><div class="diag">' +
+    const numeros = g.sem_empresa ? item('Empresa', 'Não tem empresa') :
       item('Faturamento/mês', C.brl(g.fat)) + item('Lucro médio', C.pct(g.lucro)) + item('Meta de faturamento', C.brl(g.meta)) +
       item(g.inef >= 0 ? 'Ineficiência/mês' : 'Margem acima de 20%', C.brl(Math.abs(g.inef)), g.inef > 0) +
-      item(g.oport > 0 ? 'Falta p/ lucro da meta' : 'Meta de lucro', g.oport > 0 ? C.brl(g.oport) + '/mês' : 'já batida', g.oport > 0) + '</div>';
+      item(g.oport > 0 ? 'Falta p/ lucro da meta' : 'Meta de lucro', g.oport > 0 ? C.brl(g.oport) + '/mês' : 'já batida', g.oport > 0);
+    const perfil = (g.perfil ? item('Perfil', esc(g.perfil), true) : '') + (g.tema ? item('Tema principal', esc(g.tema)) : '') +
+      (g.maturidade !== undefined && g.maturidade !== null ? item('Maturidade da gestão', Math.round(g.maturidade * 100) + '%') : '') +
+      (g.cargo ? item('Cargo', esc(g.cargo)) : '') + (g.colab ? item('Colaboradores', esc(g.colab)) : '') +
+      (g.faixa && !g.fat ? item('Faixa de faturamento', esc(g.faixa)) : '') +
+      (g.fez_pe ? item('Já fez planejamento', esc(g.fez_pe)) : '') + (g.conhece ? item('Conhece a 4blue', esc(g.conhece)) : '');
+    const textos = (g.problema ? '<div class="diag-texto"><span>Maior problema</span>' + esc(g.problema) + '</div>' : '') +
+      (g.experiencia ? '<div class="diag-texto"><span>Experiência com o planejamento</span>' + esc(g.experiencia) + '</div>' : '') +
+      (g.pdf ? '<a class="btn-txt" href="' + esc(g.pdf) + '" target="_blank" rel="noopener">Abrir o PDF do diagnóstico</a>' : '');
+    return '<div class="secao-titulo">Diagnóstico do negócio <span class="mini">· ' + esc(C.dataBr(g.em, true)) + (g.tipo ? ' · ' + esc(g.tipo) : '') + '</span></div><div class="diag">' +
+      numeros + perfil + '</div>' + textos;
   }
 
   C.abrirLead = function (id) {
@@ -127,7 +141,7 @@
     const f = C.modal('<h2>Mensagem para ' + esc(C.primeiro(l.nome)) + '</h2><p class="sub">Clique na mensagem: o WhatsApp abre com o texto pronto e o contato fica registrado. As da fase atual aparecem primeiro.</p><div class="msgs">' +
       msgs.map(function (m) { return '<div class="msg" data-m="' + esc(m.id) + '"><b>' + esc(m.titulo) + (m.fase_id === l.fase_id ? ' <span class="etq">desta fase</span>' : '') + '</b><p>' + esc(C.preencher(m.texto, l)) + '</p></div>'; }).join('') +
       '<div class="msg" data-m=""><b>Só abrir a conversa</b><p>Sem texto pronto.</p></div></div>' +
-      '<div class="rodape-modal"><span class="mini">Variáveis: {primeiro_nome}, {atendente}, {link_compra}, {link_grupo}, {data_evento}, {faturamento}, {ineficiencia}</span><button class="btn btn-sec" id="m-c">Fechar</button></div>', true);
+      '<div class="rodape-modal"><span class="mini">Variáveis: {primeiro_nome}, {atendente}, {link_compra}, {link_grupo}, {data_evento}, {faturamento}, {ineficiencia}, {perfil}, {tema}</span><button class="btn btn-sec" id="m-c">Fechar</button></div>', true);
     f.querySelector('#m-c').onclick = C.fecharModal;
     C.$$('[data-m]', f).forEach(function (el) {
       el.onclick = function () {
