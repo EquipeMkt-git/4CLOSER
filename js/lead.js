@@ -31,7 +31,7 @@
     const item = function (r, v, ouro) { return '<div><span>' + r + '</span><b' + (ouro ? ' class="ouro-txt"' : '') + '>' + v + '</b></div>'; };
     return '<div class="secao-titulo">Diagnóstico do negócio <span class="mini">· ' + esc(C.dataBr(g.em, true)) + (g.tipo ? ' · ' + esc(g.tipo) : '') + '</span></div><div class="diag">' +
       item('Faturamento/mês', C.brl(g.fat)) + item('Lucro médio', C.pct(g.lucro)) + item('Meta de faturamento', C.brl(g.meta)) +
-      item(g.inef > 0 ? 'Ineficiência/mês' : 'Margem acima de 20%', C.brl(Math.abs(g.inef)), g.inef > 0) +
+      item(g.inef >= 0 ? 'Ineficiência/mês' : 'Margem acima de 20%', C.brl(Math.abs(g.inef)), g.inef > 0) +
       item(g.oport > 0 ? 'Falta p/ lucro da meta' : 'Meta de lucro', g.oport > 0 ? C.brl(g.oport) + '/mês' : 'já batida', g.oport > 0) + '</div>';
   }
 
