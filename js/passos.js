@@ -239,6 +239,7 @@
         '<div class="secao-titulo">Formulário (inscrição sem compra)</div>' + st(x.ultimo_form) +
         '<p class="mini" style="margin:6px 0 4px"><b>Elementor (formulário da página):</b> no formulário › Ações após o envio › adicione <b>Webhook</b> e cole:</p>' + copia(x.webhook_form) +
         '<p class="mini" style="margin:10px 0 4px"><b>ActiveCampaign (automação):</b> ação <b>Webhook</b> com esta URL (os dados vão no próprio link, porque o Active perde o corpo no redirecionamento do Google):</p>' + copia(x.webhook_active_get) +
+        (c.tipo !== 'gratuito' ? '<p class="mini" style="margin:8px 0 4px">Automação de <b>quem já comprou</b> (ex.: tag APROVADO): use esta, que já põe o lead em <b>Boas-vindas</b>:</p>' + copia(x.webhook_active_compra) : '') +
         '<div class="secao-titulo">Diagnóstico (respostas dos inscritos)</div>' +
         '<p class="mini" style="margin:6px 0 4px">Cole o link da planilha de respostas (ex.: a da Calculadora Máquina de Lucros). A cada 10 minutos o 4Closer lê as respostas novas e põe faturamento, lucro, meta e custo da ineficiência na ficha de cada pessoa (acha pelo e-mail ou WhatsApp; se não achar, cria o lead).</p>' +
         '<div class="copiar" style="margin:6px 0"><input class="entrada" id="cx-diag" placeholder="https://docs.google.com/spreadsheets/d/..." value="' + esc(c.diagnostico_planilha || '') + '"><button class="btn btn-sec" id="cx-diag-salva">Salvar e buscar</button></div>' +
