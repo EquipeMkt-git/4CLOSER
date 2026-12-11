@@ -80,7 +80,7 @@
   C.telaLogin = function (erro) {
     document.body.className = '';
     C.$('#app').innerHTML = '<div class="login"><div class="login-caixa">' +
-      '<div class="logo-escuro"><img src="img/logo-branco.png" alt="4blue"><b>4<span>Closer</span></b></div>' +
+      '<div class="logo-escuro"><b>4<span>Closer</span></b></div>' +
       '<div class="faixa"></div><h1>Central de tratativas do comercial</h1>' +
       '<p>Entre com a sua conta Google @4blue. Você vê só as campanhas liberadas para você.</p>' +
       '<div id="botao-google"></div>' + (erro ? '<p class="erro">' + C.esc(erro) + '</p>' : '') + '</div></div>';
@@ -155,7 +155,7 @@
   C.moldura = function (menuHtml, conteudoHtml, tituloMovel, campAtual) {
     document.body.className = '';
     C.$('#app').innerHTML = '<div class="layout"><aside class="lateral" id="lateral">' +
-      '<a class="marca" href="#/"><img src="img/logo-branco.png" alt="4blue"><b>4<span>Closer</span></b></a>' +
+      '<a class="marca" href="#/"><b>4<span>Closer</span></b></a>' +
       (campAtual ? '<div class="camp-atual"><small>Campanha</small><b>' + C.esc(campAtual) + '</b></div>' : '') +
       '<nav class="menu">' + menuHtml + '</nav>' +
       '<div class="usuario"><b>' + C.esc(C.S.user.nome) + '</b>' + C.esc(C.S.user.email) +

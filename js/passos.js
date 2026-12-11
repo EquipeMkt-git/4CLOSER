@@ -194,7 +194,7 @@
   function mensagens(el) {
     const d = S.dados;
     el.innerHTML = '<h2>5. Mensagens prontas</h2><p class="explica">Os textos que a atendente manda pelo WhatsApp com um clique. As mensagens ligadas a uma fase aparecem primeiro quando o lead está nela. ' +
-      'Variáveis: <b>{primeiro_nome}</b>, <b>{nome}</b>, <b>{atendente}</b>, <b>{campanha}</b>, <b>{link_compra}</b> (o link da atendente, com o sck dela), <b>{link_grupo}</b>, <b>{link_pagina}</b>, <b>{data_evento}</b>, <b>{local}</b>.</p>' +
+      'Variáveis: <b>{primeiro_nome}</b>, <b>{nome}</b>, <b>{atendente}</b>, <b>{campanha}</b>, <b>{link_compra}</b> (o link da atendente, com o sck dela), <b>{link_grupo}</b>, <b>{link_pagina}</b>, <b>{data_evento}</b>, <b>{local}</b>. Do diagnóstico: <b>{faturamento}</b>, <b>{lucro}</b>, <b>{meta}</b>, <b>{ineficiencia}</b> (por mês), <b>{oportunidade}</b> (por mês).</p>' +
       '<div id="ms-lista">' + d.mensagens.map(caixa).join('') + '</div><button class="btn btn-sec" id="ms-add">+ Nova mensagem</button>' +
       '<div class="rodape-modal"><span></span><div>' + proximo('mensagens') + '</div></div>';
     ligarProximo(el);
@@ -239,6 +239,10 @@
         '<div class="secao-titulo">Formulário (inscrição sem compra)</div>' + st(x.ultimo_form) +
         '<p class="mini" style="margin:6px 0 4px"><b>Elementor (formulário da página):</b> no formulário › Ações após o envio › adicione <b>Webhook</b> e cole:</p>' + copia(x.webhook_form) +
         '<p class="mini" style="margin:10px 0 4px"><b>ActiveCampaign (automação):</b> ação <b>Webhook</b> com esta URL (os dados vão no próprio link, porque o Active perde o corpo no redirecionamento do Google):</p>' + copia(x.webhook_active_get) +
+        '<div class="secao-titulo">Diagnóstico (respostas dos inscritos)</div>' +
+        '<p class="mini" style="margin:6px 0 4px">Cole o link da planilha de respostas (ex.: a da Calculadora Máquina de Lucros). A cada 10 minutos o 4Closer lê as respostas novas e põe faturamento, lucro, meta e custo da ineficiência na ficha de cada pessoa (acha pelo e-mail ou WhatsApp; se não achar, cria o lead).</p>' +
+        '<div class="copiar" style="margin:6px 0"><input class="entrada" id="cx-diag" placeholder="https://docs.google.com/spreadsheets/d/..." value="' + esc(c.diagnostico_planilha || '') + '"><button class="btn btn-sec" id="cx-diag-salva">Salvar e buscar</button></div>' +
+        (c.diagnostico_planilha ? '<div class="linha"><span class="estado ok"><i></i>Ligado · ' + S.dados.leads.filter(function (l) { return l.diagnostico; }).length + ' fichas com diagnóstico</span><button class="btn-txt" id="cx-diag-agora">Buscar agora</button></div>' : '') +
         '<div class="linha" style="margin-top:12px"><button class="btn btn-sec" id="cx-teste">Criar um lead de teste</button><button class="btn-txt" id="cx-apaga">Apagar os leads de teste</button></div>' +
         (x.pendencias.length ? '<div class="aviso" style="margin-top:16px"><b>Falta:</b><br>' + x.pendencias.map(esc).join('<br>') + '</div>' : '') +
         '<div class="secao-titulo">Origem dos leads</div><div class="linha">' + Object.keys(x.por_origem).map(function (k) { return '<span class="etq cinza">' + esc(k) + ': ' + x.por_origem[k] + '</span>'; }).join('') + (Object.keys(x.por_origem).length ? '' : '<span class="mini">Nenhum lead ainda.</span>') + '</div>' +
@@ -247,6 +251,13 @@
       C.ligarCopiar(el); ligarProximo(el);
       C.$('#cx-teste').onclick = function (ev) { C.ocupado(ev.target, C.api('c.teste.lead', {})).then(function (r) { C.toast('Lead de teste criado' + (r.atendente ? ' e entregue para ' + r.atendente : ' (sem dona: ninguém recebe leads ainda)') + '. Ele só aparece para a coordenação.'); carregarDeNovo(); }); };
       C.$('#cx-apaga').onclick = function (ev) { C.ocupado(ev.target, C.api('c.teste.lead', { apagar: true })).then(function (r) { C.toast(r.apagados + ' leads de teste apagados.'); carregarDeNovo(); }); };
+      const diagFeito = function (r) {
+        const x = r.resultado || {};
+        C.toast(r.ligado ? 'Diagnóstico: ' + (x.lidas || 0) + ' respostas lidas, ' + (x.criados || 0) + ' leads novos, ' + (x.atualizados || 0) + ' fichas completadas.' : 'Planilha do diagnóstico desligada.');
+        carregarDeNovo();
+      };
+      C.$('#cx-diag-salva').onclick = function (ev) { C.ocupado(ev.target, C.api('c.diagnostico', { planilha: C.$('#cx-diag').value.trim() })).then(diagFeito); };
+      if (C.$('#cx-diag-agora')) C.$('#cx-diag-agora').onclick = function (ev) { C.ocupado(ev.target, C.api('c.diagnostico', {})).then(diagFeito); };
       C.$('#cx-ok').onclick = function (ev) { salvar(ev.target, {}, 'conexoes').then(function () { C.telaPassos(C.$('#tela')); }); };
     }, function (e) { el.innerHTML = '<div class="vazio">' + esc(e.message) + '</div>'; });
     function carregarDeNovo() { C.api('c.dados', {}).then(function (d) { S.dados = d; conexoes(el); }); }

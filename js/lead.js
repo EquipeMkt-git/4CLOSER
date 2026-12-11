@@ -18,8 +18,22 @@
     const c = S.dados.campanha;
     const v = { nome: l.nome, primeiro_nome: C.primeiro(l.nome), atendente: C.primeiro(S.dados.me.nome), campanha: c.nome, link_compra: linkCompra(),
       link_grupo: c.link_grupo || '', link_pagina: c.link_pagina || '', data_evento: dataEvento(), local: c.evento_local || '', empresa: l.empresa || '' };
+    const dg = C.diag(l);
+    if (dg) { v.faturamento = C.brl(dg.fat); v.lucro = C.pct(dg.lucro); v.meta = C.brl(dg.meta); v.ineficiencia = C.brl(Math.max(dg.inef, 0)); v.oportunidade = C.brl(Math.max(dg.oport, 0)); }
     return String(txt || '').replace(/\{(\w+)\}/g, function (m, k) { return v[k] !== undefined ? v[k] : m; });
   };
+
+  C.diag = function (l) { if (!l || !l.diagnostico) return null; try { return JSON.parse(l.diagnostico); } catch (e) { return null; } };
+  C.pct = function (v) { return (Math.round((Number(v) || 0) * 1000) / 10).toString().replace('.', ',') + '%'; };
+  function blocoDiag(l) {
+    const g = C.diag(l);
+    if (!g) return '';
+    const item = function (r, v, ouro) { return '<div><span>' + r + '</span><b' + (ouro ? ' class="ouro-txt"' : '') + '>' + v + '</b></div>'; };
+    return '<div class="secao-titulo">Diagnóstico do negócio <span class="mini">· ' + esc(C.dataBr(g.em, true)) + (g.tipo ? ' · ' + esc(g.tipo) : '') + '</span></div><div class="diag">' +
+      item('Faturamento/mês', C.brl(g.fat)) + item('Lucro médio', C.pct(g.lucro)) + item('Meta de faturamento', C.brl(g.meta)) +
+      item(g.inef > 0 ? 'Ineficiência/mês' : 'Margem acima de 20%', C.brl(Math.abs(g.inef)), g.inef > 0) +
+      item(g.oport > 0 ? 'Falta p/ lucro da meta' : 'Meta de lucro', g.oport > 0 ? C.brl(g.oport) + '/mês' : 'já batida', g.oport > 0) + '</div>';
+  }
 
   C.abrirLead = function (id) {
     const l = lead(id);
@@ -52,6 +66,7 @@
       '<div class="secao-titulo">Resultado</div><div class="linha">' +
       (C.aberto(l) ? '<button class="btn btn-ouro" id="g-ganho">Ganho</button><button class="btn btn-perigo" id="g-perdido">Perdido</button><button class="btn btn-sec" id="g-descartar">Descartar</button>'
         : '<span class="mini">' + esc(C.ROT_STATUS[l.status]) + (l.motivo_perda ? ': ' + esc(l.motivo_perda) : '') + '</span><button class="btn btn-sec" id="g-reabrir">Reabrir</button>') + '</div>' +
+      blocoDiag(l) +
       '<div class="secao-titulo">Dados</div><dl class="dados-lead">' + [
         ['Entrou', C.dataBr(l.criado_em, true) + ' · ' + (l.origem || '')], ['1º contato', l.primeiro_contato_em ? C.dataBr(l.primeiro_contato_em, true) : 'ainda não'],
         ['Comprou', l.produtos_comprados ? l.produtos_comprados + (C.num(l.valor_total) ? ' · ' + C.brl(l.valor_total, true) : '') : ''],
@@ -112,7 +127,7 @@
     const f = C.modal('<h2>Mensagem para ' + esc(C.primeiro(l.nome)) + '</h2><p class="sub">Clique na mensagem: o WhatsApp abre com o texto pronto e o contato fica registrado. As da fase atual aparecem primeiro.</p><div class="msgs">' +
       msgs.map(function (m) { return '<div class="msg" data-m="' + esc(m.id) + '"><b>' + esc(m.titulo) + (m.fase_id === l.fase_id ? ' <span class="etq">desta fase</span>' : '') + '</b><p>' + esc(C.preencher(m.texto, l)) + '</p></div>'; }).join('') +
       '<div class="msg" data-m=""><b>Só abrir a conversa</b><p>Sem texto pronto.</p></div></div>' +
-      '<div class="rodape-modal"><span class="mini">Variáveis: {primeiro_nome}, {atendente}, {link_compra}, {link_grupo}, {data_evento}</span><button class="btn btn-sec" id="m-c">Fechar</button></div>', true);
+      '<div class="rodape-modal"><span class="mini">Variáveis: {primeiro_nome}, {atendente}, {link_compra}, {link_grupo}, {data_evento}, {faturamento}, {ineficiencia}</span><button class="btn btn-sec" id="m-c">Fechar</button></div>', true);
     f.querySelector('#m-c').onclick = C.fecharModal;
     C.$$('[data-m]', f).forEach(function (el) {
       el.onclick = function () {
