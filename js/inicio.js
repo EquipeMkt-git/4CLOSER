@@ -158,7 +158,7 @@
     const cfg = d.config || {};
     let html = C.cabecalho('Integrações', 'Ajustes que valem para todas as campanhas.') +
       '<div class="card"><h3 style="color:var(--marinho);margin-bottom:6px">Webhook da Hotmart (um para todas as campanhas)</h3>' +
-      '<p class="mini" style="margin-bottom:10px">Cada campanha mostra no passo <b>Conexões</b> a mesma URL com o <code>&c=</code> dela, que é o jeito recomendado. Esta, sem o <code>&c=</code>, manda cada compra para a campanha ativa que tem aquele produto.</p>' +
+      '<p class="mini" style="margin-bottom:10px">Cada campanha mostra no passo <b>Conexões</b> a mesma URL com o <code>&camp=</code> dela, que é o jeito recomendado. Esta, sem o <code>&c=</code>, manda cada compra para a campanha ativa que tem aquele produto.</p>' +
       '<div class="copiar"><input class="entrada" readonly value="' + esc(d.webhook_hotmart) + '"><button class="btn btn-sec" data-copiar="' + esc(d.webhook_hotmart) + '">Copiar</button></div>' +
       '<p style="margin-top:10px"><button class="btn-txt" id="i-nova-chave">Gerar chave nova (os webhooks antigos param de funcionar)</button></p></div>' +
       '<div class="card" style="margin-top:14px"><h3 style="color:var(--marinho);margin-bottom:6px">Conferência pela API da Hotmart ' + (d.hotmart_api ? '<span class="estado ok"><i></i>ligada</span>' : '<span class="estado nao"><i></i>desligada</span>') + '</h3>' +
