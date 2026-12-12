@@ -755,7 +755,7 @@ setInterval(relogio, 1000); relogio();
 function busca() {
   if (DEMO) return;
   // GET simples: o Apps Script libera CORS no redirecionamento para googleusercontent
-  fetch(API_URL + '?src=telao&c=' + encodeURIComponent(CAMP) + '&k=' + encodeURIComponent(CHAVE) + '&_=' + Date.now(), { redirect: 'follow' })
+  fetch(API_URL + '?src=telao&camp=' + encodeURIComponent(CAMP) + '&k=' + encodeURIComponent(CHAVE) + '&_=' + Date.now(), { redirect: 'follow' })
     .then(function (r) { return r.json(); })
     .then(function (d) {
       if (!d.ok) { if (/chave/.test(d.error || '')) mostraChave(true); else $('status').textContent = 'Erro: ' + d.error; return; }
