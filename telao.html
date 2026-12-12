@@ -96,6 +96,7 @@ main{display:grid;grid-template-columns:1.08fr 1fr;grid-template-rows:1fr 1fr;ga
 .cel.ouro span{background:var(--ouro);-webkit-background-clip:text;background-clip:text;color:transparent}
 
 /* metas */
+#metas.sem-meta .trilho{display:none}
 #metas{display:flex;flex-direction:column;justify-content:space-between;gap:calc(var(--u)*.4)}
 .falta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800;font-size:calc(var(--u)*1.8);line-height:1.15}
 .falta em{font-style:normal}
@@ -489,7 +490,10 @@ var assinatura = function (v) { return v.t + '|' + v.n + '|' + v.l; };
 
 function aplica(dados) {
   var vendas = (dados.vendas || []).slice().sort(function (a, b) { return String(a.t).localeCompare(String(b.t)); });
-  var metas = (dados.metas && dados.metas.length) ? dados.metas : METAS_PADRAO;
+  var metasOk = (dados.metas || []).filter(function (m) { return Number(m.valor) > 0; }).sort(function (a, b) { return a.valor - b.valor; });
+  // Sem meta cadastrada: o telão mostra só as vendas (a escala usa um padrão escondido)
+  estado.semMeta = !metasOk.length && !DEMO;
+  var metas = metasOk.length ? metasOk : METAS_PADRAO;
   if (dados.base) BASE = dados.base;
   textosCampanha(dados);
   var novas = vendas.filter(function (v) { return !vistas[assinatura(v)]; });
@@ -508,7 +512,7 @@ function aplica(dados) {
   if (novas.length) {
     if (novas.length > 4) fila.push({ lote: novas });
     else novas.forEach(function (v) { fila.push({ v: v }); });
-    metas.forEach(function (m) {
+    if (!estado.semMeta) metas.forEach(function (m) {
       if (total >= m.valor && totalAntes < m.valor && !metasVistas[m.valor]) { metasVistas[m.valor] = 1; fila.push({ meta: m, idx: metas.indexOf(m), ultima: m === metas[metas.length - 1] }); }
     });
     guarda('telao_metas_' + CAMP, JSON.stringify(metasVistas));
@@ -548,7 +552,7 @@ function celebraMeta(it) {
   $('mbNome').textContent = (m.nome || 'Meta').toUpperCase() + '!';
   $('mbPremio').textContent = m.premio || '';
   var prox = estado.metas[it.idx + 1];
-  $('mbSub').textContent = prox ? 'Próxima parada: ' + prox.nome + ' · ' + brl(prox.valor) + ' → ' + prox.premio : 'Tudo que vier agora é lucro. BORA ENGORDAR ESSE NATAL!';
+  $('mbSub').textContent = prox ? 'Próxima parada: ' + prox.nome + ' · ' + brl(prox.valor) + (prox.premio ? ' → ' + prox.premio : '') : 'Tudo que vier agora é a mais. Bora!';
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   tocaMeta(); solta(260, true); setTimeout(function () { solta(200, false); }, 1200); setTimeout(function () { solta(220, true); }, 3500);
   setTimeout(function () { el.classList.remove('on'); mostrando = false; proximo(); }, 11000);
@@ -587,12 +591,15 @@ function desenhaTudo(novasAss) {
       trilho.appendChild(d);
     });
   }
+  $('metas').classList.toggle('sem-meta', !!estado.semMeta);
   var marcos = trilho.querySelectorAll('.marco'), proxIdx = -1;
   metas.forEach(function (m, i) { var ok = total >= m.valor; marcos[i].classList.toggle('ok', ok); if (!ok && proxIdx < 0) proxIdx = i; });
   marcos.forEach(function (mk, i) { mk.classList.toggle('prox', i === proxIdx); });
   $('enche').style.width = (posMeta(total, metas) * 100) + '%';
   var ticket = n ? total / n : TICKET_PADRAO;
-  if (proxIdx >= 0) {
+  if (estado.semMeta) {
+    $('falta').innerHTML = '<em class="ouro-txt">' + brl(total) + '</em> em vendas<small>Meta ainda não definida · 4Closer › Configurar › Telão</small>';
+  } else if (proxIdx >= 0) {
     var m = metas[proxIdx], falta = m.valor - total, nv = Math.ceil(falta / ticket);
     $('falta').innerHTML = 'Faltam <em class="ouro-txt">' + brl(falta) + '</em> para a <em class="ouro-txt">' + esc(m.nome.toLowerCase()) + '</em>' +
       ' <small style="display:inline;margin-left:.6em">≈ ' + nv + ' venda' + (nv === 1 ? '' : 's') + (proxIdx > 0 ? ' · ' + esc(metas[proxIdx - 1].nome) + ' garantida ✓' : '') + '</small>';
@@ -668,9 +675,8 @@ function desenhaFita(total) {
   vs.slice(-14).reverse().forEach(function (v) {
     itens.push('<span><b>' + esc(v.n) + '</b>' + (v.uf ? '<span class="cin" style="padding:0 0 0 .4em">' + esc(v.uf) + '</span>' : '') + ' <b class="sobe">▲ +' + brl(val(v)) + '</b> <span class="cin" style="padding:0">' + esc(v.a ? 'via ' + v.a : v.c) + ' · ' + hhmm(data(v.t)) + '</span></span>');
   });
-  metas.forEach(function (m) { itens.push('<span><b class="ouro">' + esc(m.nome.toUpperCase()) + '</b> ' + mil(m.valor) + (m.premio ? ' → ' + esc(m.premio) : '') + (total >= m.valor ? ' <b class="sobe">✓ BATIDA</b>' : ' <span class="cin" style="padding:0">faltam ' + brl(m.valor - total) + '</span>') + '</span>'); });
-  itens.push('<span><b class="ouro">OUVI VALE IFOOD RECHEADO????</b></span>');
-  itens.push('<span><b>BORA BATER ESSA META NA BLACK FRIDAY, MEU POVO!!</b></span>');
+  if (!estado.semMeta) metas.forEach(function (m) { itens.push('<span><b class="ouro">' + esc(m.nome.toUpperCase()) + '</b> ' + mil(m.valor) + (m.premio ? ' → ' + esc(m.premio) : '') + (total >= m.valor ? ' <b class="sobe">✓ BATIDA</b>' : ' <span class="cin" style="padding:0">faltam ' + brl(m.valor - total) + '</span>') + '</span>'); });
+  if ($('tFrase').textContent) itens.push('<span><b>' + esc($('tFrase').textContent.toUpperCase()) + '</b></span>');
   var html = itens.join('<span class="cin">◆</span>');
   if (html === fitaAss) return;
   fitaAss = html;
@@ -687,7 +693,7 @@ function desenhaGrafico() {
   var vs = estado.vendas, metas = estado.metas, agora = Date.now();
   var total = soma(vs), topo = metas[metas.length - 1].valor;
   var t0 = vs.length ? data(vs[0].t).getTime() - 20 * 60000 : agora - 3600000, t1 = agora + 5 * 60000;
-  var yMax = Math.max(topo * 1.08, total * 1.1);
+  var yMax = estado.semMeta ? Math.max(1000, total * 1.25) : Math.max(topo * 1.08, total * 1.1);
   var fs = Math.max(10, Math.min(14, W / 55)), padL = fs * 4.4, padR = fs * .6, padT = fs * .8, padB = fs * 2.2;
   var volH = (H - padT - padB) * .18;
   var x = function (t) { return padL + (t - t0) / (t1 - t0) * (W - padL - padR); };
@@ -703,7 +709,7 @@ function desenhaGrafico() {
   var off = passo >= 86400000 ? 3 * 3600000 : 0;   // dias: marca à meia-noite de Brasília
   for (var tt = Math.ceil((t0 - off) / passo) * passo + off; tt < t1; tt += passo) g2.fillText(rotT(new Date(tt)), x(tt), H - padB + fs * .6);
   // metas
-  metas.forEach(function (m) {
+  if (!estado.semMeta) metas.forEach(function (m) {
     var yy = y(m.valor), ok = total >= m.valor;
     g2.setLineDash([6, 6]); g2.strokeStyle = ok ? 'rgba(212,185,129,.75)' : 'rgba(0,105,181,.55)'; g2.beginPath(); g2.moveTo(padL, yy); g2.lineTo(W - padR, yy); g2.stroke(); g2.setLineDash([]);
     g2.textAlign = 'left'; g2.textBaseline = 'bottom'; g2.fillStyle = ok ? '#D4B981' : '#9cc7ea';
