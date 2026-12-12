@@ -267,22 +267,23 @@
   /* 7. Telão */
   function telao(el) {
     const c = S.dados.campanha;
-    let metas = (C.json(c.telao_metas, []) || []).slice();
+    let metas = (C.json(c.telao_metas, []) || []).map(function (m) { return Object.assign({ grupo: 'carrinho' }, m); });
+    const GRUPOS = { inscricao: 'Inscritos (pessoas)', carrinho: 'Carrinho (R$)' };
     const desenhar = function () {
-      C.$('#tl-metas').innerHTML = metas.map(function (m, i) { return '<div class="ofertas"><div class="of" data-i="' + i + '" style="grid-template-columns:140px 1fr 1fr 30px"><input class="entrada" data-k="valor" value="' + esc(m.valor || '') + '" placeholder="R$"><input class="entrada" data-k="nome" value="' + esc(m.nome || '') + '" placeholder="Nome da meta"><input class="entrada" data-k="premio" value="' + esc(m.premio || '') + '" placeholder="Prêmio (opcional)"><button class="btn-txt" data-tira="' + i + '">✕</button></div></div>'; }).join('');
-      C.$$('#tl-metas [data-i]').forEach(function (r) { C.$$('[data-k]', r).forEach(function (inp) { inp.onchange = function () { metas[Number(r.dataset.i)][inp.dataset.k] = inp.value; }; }); });
+      C.$('#tl-metas').innerHTML = metas.map(function (m, i) { return '<div class="ofertas"><div class="of" data-i="' + i + '" style="grid-template-columns:150px 110px minmax(0,1fr) 30px"><select class="entrada" data-k="grupo">' + Object.keys(GRUPOS).map(function (g) { return '<option value="' + g + '"' + (m.grupo === g ? ' selected' : '') + '>' + GRUPOS[g] + '</option>'; }).join('') + '</select><input class="entrada" data-k="valor" value="' + esc(m.valor || '') + '" placeholder="' + (m.grupo === 'inscricao' ? 'Pessoas' : 'R$') + '"><input class="entrada" data-k="nome" value="' + esc(m.nome || '') + '" placeholder="Nome da meta"><button class="btn-txt" data-tira="' + i + '">✕</button><input class="entrada" data-k="premio" value="' + esc(m.premio || '') + '" placeholder="Prêmio (opcional)" style="grid-column:2 / 4"></div></div>'; }).join('');
+      C.$$('#tl-metas [data-i]').forEach(function (r) { C.$$('[data-k]', r).forEach(function (inp) { inp.onchange = function () { metas[Number(r.dataset.i)][inp.dataset.k] = inp.value; if (inp.dataset.k === 'grupo') desenhar(); }; }); });
       C.$$('#tl-metas [data-tira]').forEach(function (b) { b.onclick = function () { metas.splice(Number(b.dataset.tira), 1); desenhar(); }; });
     };
     const site = C.CFG.SITE_URL || (location.origin + location.pathname.replace(/[^/]*$/, ''));
     const link = site + 'telao.html?c=' + encodeURIComponent(c.id) + '#k=' + (c.telao_chave || '');
-    el.innerHTML = '<h2>7. Telão de vendas</h2><p class="explica">Toda campanha tem o pregão ao vivo, como na Black: cada venda aparece com som e confete, com ranking da equipe e a corrida das metas. Contam as vendas dos produtos marcados "Conta no telão" no passo 2. Metas em <b>faturamento</b> (R$).</p>' +
+    el.innerHTML = '<h2>7. Telão de vendas</h2><p class="explica">Toda campanha tem o pregão ao vivo, como na Black: cada venda aparece com som e confete, com ranking da equipe e a corrida das metas. Contam as vendas dos produtos marcados "Conta no telão" no passo 2.</p><p class="explica">São duas corridas. <b>Inscritos pagantes</b>: meta em número de pessoas; conta quem comprou o ingresso, e o faturamento soma ingresso, order bump e upsell. <b>Vendas do carrinho</b>: meta em R$ com a oferta principal (Hotmart ou venda marcada como Ganho na ficha). O telão mostra as inscrições até a data de abertura do carrinho (passo 1) e troca sozinho depois; a tecla M alterna. A meta é obrigatória; o prêmio, opcional.</p>' +
       '<div class="campos"><label class="campo">Título no telão<input id="tl-tit" value="' + esc(c.telao_titulo) + '"></label><label class="campo">Frase do rodapé<input id="tl-fr" value="' + esc(c.telao_frase) + '"></label></div>' +
       '<div class="secao-titulo">Metas</div><div id="tl-metas"></div><button class="btn btn-sec" id="tl-add">+ Meta</button>' +
       '<div class="secao-titulo">Link</div><div class="copiar"><input class="entrada" readonly value="' + esc(link) + '"><button class="btn btn-sec" data-copiar="' + esc(link) + '">Copiar</button><a class="btn btn-ouro" href="' + esc(link) + '" target="_blank" rel="noopener">Abrir ↗</a></div>' +
       '<p style="margin-top:8px"><button class="btn-txt" id="tl-chave">Gerar link novo (o antigo para de funcionar)</button></p>' +
       '<div class="rodape-modal"><span></span><div><button class="btn btn-pri" id="tl-salvar">Salvar</button>' + proximo('telao') + '</div></div>';
     desenhar(); C.ligarCopiar(el); ligarProximo(el);
-    C.$('#tl-add').onclick = function () { metas.push({ valor: '', nome: '', premio: '' }); desenhar(); };
+    C.$('#tl-add').onclick = function () { metas.push({ grupo: metas.some(function (m) { return m.grupo === 'carrinho'; }) || c.tipo === 'gratuito' ? 'carrinho' : 'inscricao', valor: '', nome: '', premio: '' }); desenhar(); };
     C.$('#tl-salvar').onclick = function (ev) {
       C.$$('#tl-metas [data-k]').forEach(function (i) { i.dispatchEvent(new Event('change')); });
       salvar(ev.target, { telao_titulo: val('tl-tit'), telao_frase: val('tl-fr'), telao_metas: metas }, 'telao').then(function () { C.telaPassos(C.$('#tela')); });
