@@ -245,7 +245,7 @@ footer .grito{font-weight:900;letter-spacing:.3em;text-transform:uppercase}
     <section class="painel" id="placar">
       <div class="linha-placar">
         <div class="bloco-num">
-          <div class="rot">Vendas <span class="ouro-txt">fechadas</span></div>
+          <div class="rot" id="rotVendas">Vendas <span class="ouro-txt">fechadas</span></div>
           <div class="flap" id="flapVendas"></div>
         </div>
         <div class="ao-lado">
@@ -300,7 +300,7 @@ footer .grito{font-weight:900;letter-spacing:.3em;text-transform:uppercase}
   <footer>
     <div><span class="demo-tag" id="demoTag" hidden>DEMONSTRAÇÃO</span><span id="status">Conectando…</span></div>
     <div class="grito ouro-txt" id="tFrase">Bora vender!</div>
-    <div id="atalhos">F = tela cheia · S = som</div>
+    <div id="atalhos">F = tela cheia · S = som · M = troca a corrida</div>
   </footer>
 </div>
 
@@ -343,6 +343,13 @@ var MIX_MAX = 3;   // produtos que aparecem no mix (o resto soma em "Outros")
 var BASE = 'faturamento';   // vem do sistema: faturamento (igual ao dash) ou liquido
 function val(v) { return BASE === 'liquido' ? Number(v.l || 0) : Number(v.f != null ? v.f : v.l || 0); }
 
+/* Duas corridas: 'inscricao' (inscritos pagantes = pessoas; faturamento soma ingresso + order bump + upsell)
+   e 'carrinho' (vendas da abertura do carrinho, meta em R$). Troca sozinho na data de abertura do carrinho; tecla M alterna. */
+var MODO = 'carrinho', MODO_FIXO = '';
+function pessoas(vs) { var u = {}; vs.forEach(function (v) { u[v.u || v.t + v.n] = 1; }); return Object.keys(u).length; }
+function medida(vs) { return MODO === 'inscricao' ? pessoas(vs) : soma(vs); }
+function fmtMeta(n) { return MODO === 'inscricao' ? Number(n).toLocaleString('pt-BR') + ' inscrito' + (n === 1 ? '' : 's') : brl(n); }
+function milMeta(n) { return MODO === 'inscricao' ? Number(n).toLocaleString('pt-BR') : mil(n); }
 function guarda(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 var $ = function (id) { return document.getElementById(id); };
 var qs = new URLSearchParams(location.search);
@@ -350,6 +357,8 @@ var hashK = (location.hash.match(/k=([^&]+)/) || [])[1];
 if (hashK) { guarda('telao_k_' + CAMP, decodeURIComponent(hashK)); history.replaceState(null, '', location.pathname + location.search); }
 var CHAVE = guarda('telao_k_' + CAMP) || '';
 var DEMO = qs.has('demo') || !API_URL || !CAMP;
+if (qs.get('fase') === 'inscricao' || qs.get('fase') === 'carrinho') MODO_FIXO = qs.get('fase');
+var ULTIMOS_DADOS = null;
 
 var brl = function (n, dec) { return 'R$ ' + Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: dec ? 2 : 0 }); };
 var mil = function (n) { return n >= 1000 ? (n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + 'K' : String(n); };
@@ -444,6 +453,7 @@ document.addEventListener('keydown', function (e) {
   if (e.target.tagName === 'INPUT') return;
   if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {}); }
   if (e.key === 's' || e.key === 'S') $('btnSom').click();
+  if ((e.key === 'm' || e.key === 'M') && !DEMO && ULTIMOS_DADOS) { MODO_FIXO = MODO === 'inscricao' ? 'carrinho' : 'inscricao'; aplica(ULTIMOS_DADOS); }
 });
 var tCursor; document.addEventListener('mousemove', function () { document.body.classList.remove('sem-cursor'); clearTimeout(tCursor); tCursor = setTimeout(function () { document.body.classList.add('sem-cursor'); }, 3000); });
 
@@ -489,8 +499,15 @@ try { metasVistas = JSON.parse(guarda('telao_metas_' + CAMP) || '{}') || {}; } c
 var assinatura = function (v) { return v.t + '|' + v.n + '|' + v.l; };
 
 function aplica(dados) {
-  var vendas = (dados.vendas || []).slice().sort(function (a, b) { return String(a.t).localeCompare(String(b.t)); });
-  var metasOk = (dados.metas || []).filter(function (m) { return Number(m.valor) > 0; }).sort(function (a, b) { return a.valor - b.valor; });
+  ULTIMOS_DADOS = dados;
+  var todas = (dados.vendas || []).slice().sort(function (a, b) { return String(a.t).localeCompare(String(b.t)); });
+  var todasMetas = (dados.metas || []).filter(function (m) { return Number(m.valor) > 0; });
+  var temInsc = todasMetas.some(function (m) { return m.grupo === 'inscricao'; }) || todas.some(function (v) { return v.g === 'i'; });
+  var carrinhoAberto = dados.carrinho_inicio && Date.now() >= data(dados.carrinho_inicio).getTime();
+  var modoNovo = MODO_FIXO || (temInsc && !carrinhoAberto ? 'inscricao' : 'carrinho');
+  if (modoNovo !== MODO) { MODO = modoNovo; estado.primeira = true; marcosMontados = ''; }
+  var vendas = todas.filter(function (v) { return (v.g || 'c') === (MODO === 'inscricao' ? 'i' : 'c'); });
+  var metasOk = todasMetas.filter(function (m) { return (m.grupo || 'carrinho') === MODO; }).sort(function (a, b) { return a.valor - b.valor; });
   // Sem meta cadastrada: o telão mostra só as vendas (a escala usa um padrão escondido)
   estado.semMeta = !metasOk.length && !DEMO;
   var metas = metasOk.length ? metasOk : METAS_PADRAO;
@@ -498,12 +515,12 @@ function aplica(dados) {
   textosCampanha(dados);
   var novas = vendas.filter(function (v) { return !vistas[assinatura(v)]; });
   vendas.forEach(function (v) { vistas[assinatura(v)] = 1; });
-  var totalAntes = soma(estado.vendas);
+  var totalAntes = estado.primeira ? 0 : medida(estado.vendas);
   estado.vendas = vendas; estado.metas = metas; estado.reembolsos = dados.reembolsos || 0; estado.ok = true; estado.ultimaOk = Date.now();
-  var total = soma(vendas);
+  var total = medida(vendas);
   if (estado.primeira) {
     estado.primeira = false;
-    metas.forEach(function (m) { if (total >= m.valor) metasVistas[m.valor] = 1; });
+    metas.forEach(function (m) { if (total >= m.valor) metasVistas[MODO + m.valor] = 1; });
     guarda('telao_metas_' + CAMP, JSON.stringify(metasVistas));
     desenhaTudo([]);
     return;
@@ -513,7 +530,7 @@ function aplica(dados) {
     if (novas.length > 4) fila.push({ lote: novas });
     else novas.forEach(function (v) { fila.push({ v: v }); });
     if (!estado.semMeta) metas.forEach(function (m) {
-      if (total >= m.valor && totalAntes < m.valor && !metasVistas[m.valor]) { metasVistas[m.valor] = 1; fila.push({ meta: m, idx: metas.indexOf(m), ultima: m === metas[metas.length - 1] }); }
+      if (total >= m.valor && totalAntes < m.valor && !metasVistas[MODO + m.valor]) { metasVistas[MODO + m.valor] = 1; fila.push({ meta: m, idx: metas.indexOf(m), ultima: m === metas[metas.length - 1] }); }
     });
     guarda('telao_metas_' + CAMP, JSON.stringify(metasVistas));
     proximo();
@@ -530,13 +547,13 @@ function proximo() {
   if (it.meta) return celebraMeta(it);
   var el = $('vendeu');
   if (it.lote) {
-    $('vTitulo').textContent = '+' + it.lote.length + ' VENDAS!';
+    $('vTitulo').textContent = '+' + it.lote.length + (MODO === 'inscricao' ? ' INSCRIÇÕES!' : ' VENDAS!');
     $('vQuem').innerHTML = 'O pregão <i>pegou fogo</i>';
     $('vValor').textContent = '+' + brl(soma(it.lote));
     $('vPor').textContent = 'Bora que bora!';
   } else {
     var v = it.v;
-    $('vTitulo').textContent = 'VENDIDO!';
+    $('vTitulo').textContent = MODO === 'inscricao' ? (v.o && /bump|upsell/i.test(v.o) ? 'TURBINOU!' : 'INSCRITO!') : 'VENDIDO!';
     $('vQuem').innerHTML = esc(v.n) + (v.uf ? ' <i>· ' + esc(v.uf) + '</i>' : '') + (v.o ? ' <i>· ' + esc(String(v.o).split(' ').slice(0, 3).join(' ')) + '</i>' : '');
     $('vValor').textContent = '+' + brl(val(v));
     $('vPor').textContent = v.a ? 'Fechada por ' + v.a : (v.c && v.c !== 'Direto' ? 'Veio pelo ' + v.c : 'Direto na página');
@@ -552,7 +569,7 @@ function celebraMeta(it) {
   $('mbNome').textContent = (m.nome || 'Meta').toUpperCase() + '!';
   $('mbPremio').textContent = m.premio || '';
   var prox = estado.metas[it.idx + 1];
-  $('mbSub').textContent = prox ? 'Próxima parada: ' + prox.nome + ' · ' + brl(prox.valor) + (prox.premio ? ' → ' + prox.premio : '') : 'Tudo que vier agora é a mais. Bora!';
+  $('mbSub').textContent = prox ? 'Próxima parada: ' + prox.nome + ' · ' + fmtMeta(prox.valor) + (prox.premio ? ' → ' + prox.premio : '') : 'Tudo que vier agora é a mais. Bora!';
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   tocaMeta(); solta(260, true); setTimeout(function () { solta(200, false); }, 1200); setTimeout(function () { solta(220, true); }, 3500);
   setTimeout(function () { el.classList.remove('on'); mostrando = false; proximo(); }, 11000);
@@ -561,12 +578,13 @@ function celebraMeta(it) {
 /* ---------------- desenho ---------------- */
 var marcosMontados = '';
 function desenhaTudo(novasAss) {
-  var vs = estado.vendas, total = soma(vs), n = vs.length, agora = Date.now();
-  flapV.set(String(n));
+  var vs = estado.vendas, total = soma(vs), n = vs.length, agora = Date.now(), alvo = medida(vs);
+  flapV.set(String(MODO === 'inscricao' ? pessoas(vs) : n));
+  $('rotVendas').innerHTML = MODO === 'inscricao' ? 'Inscritos <span class="ouro-txt">pagantes</span>' : 'Vendas <span class="ouro-txt">fechadas</span>';
   var t = String(Math.round(total)).padStart(6, ' ');
   flapL.set(t.length > 6 ? '999999' : t);
   var liqTot = somaLiq(vs);
-  $('rotValor').innerHTML = BASE === 'liquido' ? 'Líquido na <span class="ouro-txt">Hotmart</span>' : 'Faturamento <span class="ouro-txt">da campanha</span>';
+  $('rotValor').innerHTML = BASE === 'liquido' ? 'Líquido na <span class="ouro-txt">Hotmart</span>' : (MODO === 'inscricao' ? 'Faturamento <span class="ouro-txt">das inscrições</span>' : 'Faturamento <span class="ouro-txt">do carrinho</span>');
   $('rotGraf').textContent = BASE === 'liquido' ? 'líquido acumulado' : 'faturamento acumulado';
   $('infoLiq').innerHTML = BASE === 'liquido' ? '' : (n ? 'Líquido na Hotmart <b>' + brl(liqTot) + '</b> <i>·</i> taxas <b>' + brl(Math.max(0, total - liqTot)) + '</b>' : '');
 
@@ -587,24 +605,24 @@ function desenhaTudo(novasAss) {
       var d = document.createElement('div');
       d.className = 'marco' + (i === metas.length - 1 ? ' fim' : '');
       d.style.left = (posMeta(m.valor, metas) * 100) + '%';
-      d.innerHTML = '<div class="sobre"><span>' + esc(m.nome) + '</span><b>' + mil(m.valor) + '</b></div><div class="pino"></div>' + (m.premio ? '<div class="sob"><span class="ifood">' + esc(String(m.premio).replace(/de vale /i, '')) + '</span></div>' : '');
+      d.innerHTML = '<div class="sobre"><span>' + esc(m.nome) + '</span><b>' + milMeta(m.valor) + '</b></div><div class="pino"></div>' + (m.premio ? '<div class="sob"><span class="ifood">' + esc(String(m.premio).replace(/de vale /i, '')) + '</span></div>' : '');
       trilho.appendChild(d);
     });
   }
   $('metas').classList.toggle('sem-meta', !!estado.semMeta);
   var marcos = trilho.querySelectorAll('.marco'), proxIdx = -1;
-  metas.forEach(function (m, i) { var ok = total >= m.valor; marcos[i].classList.toggle('ok', ok); if (!ok && proxIdx < 0) proxIdx = i; });
+  metas.forEach(function (m, i) { var ok = alvo >= m.valor; marcos[i].classList.toggle('ok', ok); if (!ok && proxIdx < 0) proxIdx = i; });
   marcos.forEach(function (mk, i) { mk.classList.toggle('prox', i === proxIdx); });
-  $('enche').style.width = (posMeta(total, metas) * 100) + '%';
+  $('enche').style.width = (posMeta(alvo, metas) * 100) + '%';
   var ticket = n ? total / n : TICKET_PADRAO;
   if (estado.semMeta) {
-    $('falta').innerHTML = '<em class="ouro-txt">' + brl(total) + '</em> em vendas<small>Meta ainda não definida · 4Closer › Configurar › Telão</small>';
+    $('falta').innerHTML = '<em class="ouro-txt">' + (MODO === 'inscricao' ? fmtMeta(alvo) : brl(total) + '</em> em vendas') + '</em><small>Meta ainda não definida · 4Closer › Configurar › Telão</small>';
   } else if (proxIdx >= 0) {
-    var m = metas[proxIdx], falta = m.valor - total, nv = Math.ceil(falta / ticket);
-    $('falta').innerHTML = 'Faltam <em class="ouro-txt">' + brl(falta) + '</em> para a <em class="ouro-txt">' + esc(m.nome.toLowerCase()) + '</em>' +
-      ' <small style="display:inline;margin-left:.6em">≈ ' + nv + ' venda' + (nv === 1 ? '' : 's') + (proxIdx > 0 ? ' · ' + esc(metas[proxIdx - 1].nome) + ' garantida ✓' : '') + '</small>';
+    var m = metas[proxIdx], falta = m.valor - alvo, nv = Math.ceil(falta / ticket);
+    $('falta').innerHTML = 'Faltam <em class="ouro-txt">' + fmtMeta(falta) + '</em> para a <em class="ouro-txt">' + esc(m.nome.toLowerCase()) + '</em>' +
+      ' <small style="display:inline;margin-left:.6em">' + (MODO === 'inscricao' ? alvo + ' já garantidos' : '≈ ' + nv + ' venda' + (nv === 1 ? '' : 's')) + (proxIdx > 0 ? ' · ' + esc(metas[proxIdx - 1].nome) + ' garantida ✓' : '') + '</small>';
   } else {
-    $('falta').innerHTML = '<em class="ouro-txt">Todas as metas batidas!</em> +' + brl(total - topo) + ' acima da meta top<small>' + (metas[metas.length - 1].premio ? 'Prêmio máximo garantido: ' + esc(metas[metas.length - 1].premio) + ' · ' : '') + esc($('tFrase').textContent) + '';
+    $('falta').innerHTML = '<em class="ouro-txt">Todas as metas batidas!</em> +' + fmtMeta(alvo - topo) + ' acima da meta top<small>' + (metas[metas.length - 1].premio ? 'Prêmio máximo garantido: ' + esc(metas[metas.length - 1].premio) + ' · ' : '') + esc($('tFrase').textContent) + '';
   }
 
   // estatísticas
@@ -671,11 +689,11 @@ var fitaAss = '';
 function desenhaFita(total) {
   var vs = estado.vendas, metas = estado.metas;
   var itens = [];
-  itens.push('<span><b class="ouro">' + esc($('rotSigla').textContent) + '</b> ' + brl(total) + ' <b class="sobe">▲ ' + vs.length + ' vendas</b></span>');
+  itens.push('<span><b class="ouro">' + esc($('rotSigla').textContent) + '</b> ' + brl(total) + ' <b class="sobe">▲ ' + (MODO === 'inscricao' ? pessoas(vs) + ' inscritos' : vs.length + ' vendas') + '</b></span>');
   vs.slice(-14).reverse().forEach(function (v) {
     itens.push('<span><b>' + esc(v.n) + '</b>' + (v.uf ? '<span class="cin" style="padding:0 0 0 .4em">' + esc(v.uf) + '</span>' : '') + ' <b class="sobe">▲ +' + brl(val(v)) + '</b> <span class="cin" style="padding:0">' + esc(v.a ? 'via ' + v.a : v.c) + ' · ' + hhmm(data(v.t)) + '</span></span>');
   });
-  if (!estado.semMeta) metas.forEach(function (m) { itens.push('<span><b class="ouro">' + esc(m.nome.toUpperCase()) + '</b> ' + mil(m.valor) + (m.premio ? ' → ' + esc(m.premio) : '') + (total >= m.valor ? ' <b class="sobe">✓ BATIDA</b>' : ' <span class="cin" style="padding:0">faltam ' + brl(m.valor - total) + '</span>') + '</span>'); });
+  if (!estado.semMeta) metas.forEach(function (m) { itens.push('<span><b class="ouro">' + esc(m.nome.toUpperCase()) + '</b> ' + milMeta(m.valor) + (m.premio ? ' → ' + esc(m.premio) : '') + (medida(vs) >= m.valor ? ' <b class="sobe">✓ BATIDA</b>' : ' <span class="cin" style="padding:0">faltam ' + fmtMeta(m.valor - medida(vs)) + '</span>') + '</span>'); });
   if ($('tFrase').textContent) itens.push('<span><b>' + esc($('tFrase').textContent.toUpperCase()) + '</b></span>');
   var html = itens.join('<span class="cin">◆</span>');
   if (html === fitaAss) return;
@@ -693,7 +711,8 @@ function desenhaGrafico() {
   var vs = estado.vendas, metas = estado.metas, agora = Date.now();
   var total = soma(vs), topo = metas[metas.length - 1].valor;
   var t0 = vs.length ? data(vs[0].t).getTime() - 20 * 60000 : agora - 3600000, t1 = agora + 5 * 60000;
-  var yMax = estado.semMeta ? Math.max(1000, total * 1.25) : Math.max(topo * 1.08, total * 1.1);
+  var semLinhas = estado.semMeta || MODO === 'inscricao';
+  var yMax = semLinhas ? Math.max(1000, total * 1.25) : Math.max(topo * 1.08, total * 1.1);
   var fs = Math.max(10, Math.min(14, W / 55)), padL = fs * 4.4, padR = fs * .6, padT = fs * .8, padB = fs * 2.2;
   var volH = (H - padT - padB) * .18;
   var x = function (t) { return padL + (t - t0) / (t1 - t0) * (W - padL - padR); };
@@ -701,7 +720,7 @@ function desenhaGrafico() {
   g2.font = '600 ' + fs + 'px Montserrat'; g2.textBaseline = 'middle';
   // grade
   g2.strokeStyle = 'rgba(255,255,255,.06)'; g2.lineWidth = 1; g2.fillStyle = '#8f8dc8'; g2.textAlign = 'right';
-  for (var k = 0; k <= 5; k++) { var v = yMax * k / 5, yy = y(v); g2.beginPath(); g2.moveTo(padL, yy); g2.lineTo(W - padR, yy); g2.stroke(); g2.fillText(mil(Math.round(v / 1000) * 1000), padL - fs * .5, yy); }
+  for (var k = 0; k <= 5; k++) { var v = yMax * k / 5, yy = y(v); g2.beginPath(); g2.moveTo(padL, yy); g2.lineTo(W - padR, yy); g2.stroke(); g2.fillText(yMax < 10000 ? String(Math.round(v)) : mil(Math.round(v / 1000) * 1000), padL - fs * .5, yy); }
   // eixo do tempo
   g2.textAlign = 'center'; g2.textBaseline = 'top';
   var passo = [15, 30, 60, 120, 180, 360, 720, 1440, 2880, 4320, 10080].map(function (m) { return m * 60000; }).filter(function (p) { return (t1 - t0) / p <= 8; })[0] || 86400000;
@@ -709,7 +728,7 @@ function desenhaGrafico() {
   var off = passo >= 86400000 ? 3 * 3600000 : 0;   // dias: marca à meia-noite de Brasília
   for (var tt = Math.ceil((t0 - off) / passo) * passo + off; tt < t1; tt += passo) g2.fillText(rotT(new Date(tt)), x(tt), H - padB + fs * .6);
   // metas
-  if (!estado.semMeta) metas.forEach(function (m) {
+  if (!semLinhas) metas.forEach(function (m) {
     var yy = y(m.valor), ok = total >= m.valor;
     g2.setLineDash([6, 6]); g2.strokeStyle = ok ? 'rgba(212,185,129,.75)' : 'rgba(0,105,181,.55)'; g2.beginPath(); g2.moveTo(padL, yy); g2.lineTo(W - padR, yy); g2.stroke(); g2.setLineDash([]);
     g2.textAlign = 'left'; g2.textBaseline = 'bottom'; g2.fillStyle = ok ? '#D4B981' : '#9cc7ea';
